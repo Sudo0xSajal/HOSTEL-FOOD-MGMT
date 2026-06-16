@@ -1,57 +1,85 @@
-import NextAuth from "next-auth";
-import Credentials from "next-auth/providers/credentials";
+// src/lib/auth.ts
+import { NextAuthConfig } from "next-auth";
+import CredentialsProvider from "next-auth/providers/credentials";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "./prisma";
 import bcrypt from "bcrypt";
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
+export const authConfig: NextAuthConfig = {
   adapter: PrismaAdapter(prisma),
-  session: { strategy: "jwt" },
   providers: [
-    Credentials({
+    CredentialsProvider({
       name: "credentials",
       credentials: {
-        username: { label: "Username", type: "text" },
+        username: { label: "Email or Username", type: "text" },
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        if (!credentials?.username || !credentials?.password) return null;
-        const username = credentials.username as string;
-        const password = credentials.password as string;
-        const user = await prisma.user.findFirst({
-          where: {
-            OR: [{ email: username }, { username: username }],
-          },
-        });
-        if (!user) return null;
-        const isValid = await bcrypt.compare(password, user.passwordHash);
-        if (!isValid) return null;
-        return {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
-        };
+        if (!credentials?.username || !credentials?.password) {
+          throw new Error("Missing credentials");
+        }
+
+        try {
+          const user = await prisma.user.findFirst({
+            where: {
+              OR: [
+                { email: credentials.username as string },
+                { username: credentials.username as string },
+              ],
+            },
+          });
+
+          if (!user) {
+            throw new Error("Invalid credentials");
+          }
+
+          const isValid = await bcrypt.compare(
+            credentials.password as string,
+            user.passwordHash
+          );
+          if (!isValid) {
+            throw new Error("Invalid credentials");
+          }
+
+          const { passwordHash, ...userWithoutPassword } = user;
+          return userWithoutPassword;
+        } catch (error) {
+          console.error("Authorize error:", error);
+          throw new Error("Authentication failed");
+        }
       },
     }),
   ],
   callbacks: {
-    jwt({ token, user }) {
+    async jwt({ token, user }) {
       if (user) {
-        token.sub = user.id;
-        token.role = user.role;
+        token.id = user.id;
+        token.role = (user as any).role;
+        token.name = user.name;
+        token.email = user.email;
       }
       return token;
     },
-    session({ session, token }) {
-      if (session.user) {
-        session.user.id = token.sub as string;
-        session.user.role = (token.role as string) || "";
+    async session({ session, token }) {
+      if (token && session.user) {
+        session.user.id = token.id as string;
+        session.user.role = token.role as string;
+        session.user.name = token.name as string;
+        session.user.email = token.email as string;
       }
       return session;
     },
   },
   pages: {
-    signIn: "/login/student",
+    signIn: "/login/staff-admin",
+    error: "/login/staff-admin",
   },
-});
+  session: {
+    strategy: "jwt",
+    maxAge: 30 * 24 * 60 * 60,
+  },
+  secret: process.env.NEXTAUTH_SECRET,
+};
+
+import NextAuth from "next-auth";
+export const { handlers, auth, signIn, signOut } = NextAuth(authConfig);

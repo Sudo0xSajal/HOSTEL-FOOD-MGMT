@@ -8,13 +8,17 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  // Get today's date at midnight
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
     include: {
       student: {
         include: {
           meals: {
-            where: { date: new Date() },
+            where: { date: today },   // ✅ now matches date-only values
             orderBy: { scannedAt: "desc" },
           },
         },
@@ -26,7 +30,6 @@ export async function GET() {
     return NextResponse.json({ error: "Student profile not found" }, { status: 404 });
   }
 
-  const today = new Date().toISOString().slice(0, 10);
   const todayMeals = user.student.meals.map((m) => m.meal.toLowerCase());
 
   return NextResponse.json({

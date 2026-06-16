@@ -18,6 +18,11 @@ export function getQrSecret(): string {
   })();
 }
 
+// src/lib/env.ts
 export function getResetTokenSecret(): string {
-  return process.env.RESET_TOKEN_SECRET || getQrSecret();
+  const secret = process.env.RESET_TOKEN_SECRET;
+  if (!secret) {
+    throw new Error("RESET_TOKEN_SECRET is not defined in environment variables");
+  }
+  return secret;
 }

@@ -2,7 +2,7 @@ import { getToken } from "next-auth/jwt";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-const secret = process.env.NEXTAUTH_SECRET;
+const secret = process.env.NEXTAUTH_SECRET!;
 
 const protectedPaths: { path: string; roles: string[] }[] = [
   { path: "/dashboard/admin", roles: ["SUPER_ADMIN"] },
