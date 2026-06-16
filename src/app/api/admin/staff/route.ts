@@ -44,17 +44,31 @@ export async function POST(request: Request) {
     const passwordHash = await bcrypt.hash(password, 10);
     const username = `staff_${uuid().slice(0, 8)}`;
 
-    const staff = await prisma.user.create({
-      data: {
-        role: "STAFF",
-        name,
-        email,
-        phone: phone || null,
-        username,
-        passwordHash,
-        blockId: blockId || null,
-      },
-    });
+    let staff;
+    try {
+      staff = await prisma.user.create({
+        data: {
+          role: "STAFF",
+          name,
+          email,
+          phone: phone || null,
+          username,
+          passwordHash,
+          blockId: blockId || null,
+        },
+      });
+    } catch (err: any) {
+      if (err?.code === "P2002") {
+        const target = err.meta?.target as string[] | undefined;
+        if (target?.includes("email")) {
+          return NextResponse.json({ error: "A staff member with this email already exists" }, { status: 409 });
+        }
+        if (target?.includes("username")) {
+          return NextResponse.json({ error: "Username collision — please retry" }, { status: 409 });
+        }
+      }
+      throw err;
+    }
 
     return NextResponse.json({
       id: staff.id,

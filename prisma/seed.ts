@@ -28,6 +28,9 @@ async function main() {
   const blockC = await prisma.block.create({
     data: { name: "Block C", hostelId: hostel.id },
   });
+  const blockD = await prisma.block.create({
+    data: { name: "Block C", hostelId: hostel.id },
+  });
 
   // Admin
   await prisma.user.create({
@@ -40,15 +43,14 @@ async function main() {
     },
   });
 
-  // Wardens
+  // Wardens — usernames are their emails
   const wardenA = await prisma.user.create({
     data: {
       role: Role.WARDEN,
       email: "warden.blockA@tiffin.edu",
-      username: "warden_a",
+      username: "warden.blockA@tiffin.edu",
       passwordHash: await bcrypt.hash("warden123", 10),
-      name: "Amit Singh",
-      phone: "+91-9876543210",
+      name: "Warden Block A",
       blockId: blockA.id,
     },
   });
@@ -57,10 +59,9 @@ async function main() {
     data: {
       role: Role.WARDEN,
       email: "warden.blockB@tiffin.edu",
-      username: "warden_b",
+      username: "warden.blockB@tiffin.edu",
       passwordHash: await bcrypt.hash("warden123", 10),
-      name: "Priya Das",
-      phone: "+91-9876543211",
+      name: "Warden Block B",
       blockId: blockB.id,
     },
   });
@@ -75,54 +76,28 @@ async function main() {
     ],
   });
 
-  const studentNames = [
-    "Aditi Sharma", "Rahul Verma", "Sneha Patel", "Arjun Nair",
-    "Priya Kapoor", "Vikram Singh", "Ananya Gupta", "Rohit Joshi",
-    "Divya Mehta", "Karan Desai", "Isha Reddy", "Manav Tiwari",
-    "Neha Jain", "Siddharth Rao", "Tanya Chauhan", "Akash Malhotra",
-    "Pooja Bhat", "Ravi Shankar", "Kriti Agarwal", "Harsh Shah",
-    "Simran Kaur", "Deepak Yadav", "Aisha Khan", "Nitin Bose",
-  ];
-
   const courses = ["B.Tech", "Diploma"];
   const courseSemesters: Record<string, number[]> = {
     "B.Tech": [3, 5, 7],
     "Diploma": [2, 4, 6],
   };
 
-  let studentIndex = 0;
-
-  // Students for Block A (mostly B.Tech)
-  for (let i = 1; i <= 8; i++) {
-    const room = `A-${100 + i}`;
-    const course = "B.Tech";
+  // Students — all sequential, no block-based separation
+  for (let i = 1; i <= 16; i++) {
+    const block = i <= 8 ? blockA : blockB;
+    const warden = i <= 8 ? wardenA : wardenB;
+    const room = `${block.name === "Block A" ? "A" : "B"}-${100 + (i <= 8 ? i : i - 8)}`;
+    const course = i <= 12 ? "B.Tech" : "Diploma";
     const sem = courseSemesters[course][i % 3];
-    const name = studentNames[studentIndex] || `Student ${room}`;
     const diet = i % 3 === 0 ? "VEG" : "NON_VEG";
-    const rollPrefix = "btcs";
-    const randomNum = 1000 + i;
-    const username = `2026${rollPrefix}${randomNum}`;
+    const rollPrefix = course === "B.Tech" ? "BTCS" : "BTEC";
+    const rollNumber = `2026${rollPrefix}${1000 + i}`;
+    const password = `${rollNumber.slice(-4)}_pass`;
 
-    await createStudent(wardenA.id, blockA.id, room, course, sem, name, username, diet);
-    studentIndex++;
+    await createStudent(warden.id, block.id, room, rollNumber, course, sem, diet, password);
   }
 
-  // Students for Block B (mix)
-  for (let i = 1; i <= 8; i++) {
-    const room = `B-${200 + i}`;
-    const course = i <= 4 ? "B.Tech" : "Diploma";
-    const sem = courseSemesters[course][i % 3];
-    const name = studentNames[studentIndex] || `Student ${room}`;
-    const diet = i % 2 === 0 ? "VEG" : "NON_VEG";
-    const rollPrefix = course === "B.Tech" ? "btcs" : "btec";
-    const randomNum = 2000 + i;
-    const username = `2026${rollPrefix}${randomNum}`;
-
-    await createStudent(wardenB.id, blockB.id, room, course, sem, name, username, diet);
-    studentIndex++;
-  }
-
-  // Sample scan for today
+  // Sample scans for today
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const student = await prisma.student.findFirst({ where: { room: "A-101" } });
@@ -133,7 +108,7 @@ async function main() {
       data: {
         studentId: student.id,
         meal: MealType.BREAKFAST,
-        scannedBy: "staff-demo",
+        scannedBy: "scanner",
         status: "SUCCESS",
         date: today,
       },
@@ -142,7 +117,7 @@ async function main() {
       data: {
         studentId: student.id,
         meal: MealType.LUNCH,
-        scannedBy: "staff-demo",
+        scannedBy: "scanner",
         status: "SUCCESS",
         date: today,
       },
@@ -153,45 +128,40 @@ async function main() {
       data: {
         studentId: student2.id,
         meal: MealType.BREAKFAST,
-        scannedBy: "staff-demo",
+        scannedBy: "scanner",
         status: "SUCCESS",
         date: today,
       },
     });
   }
 
-  console.log("✅ Seed data created successfully");
-  console.log();
-  console.log("📋 Login credentials:");
-  console.log("  Admin:  admin / admin123");
-  console.log("  Warden: warden_a / warden123 (Block A)");
-  console.log("  Warden: warden_b / warden123 (Block B)");
+  console.log("Seed data created successfully");
 }
 
 async function createStudent(
   wardenId: string,
   blockId: string,
   room: string,
+  rollNumber: string,
   course: string,
   semester: number,
-  name: string,
-  username: string,
-  diet: string
+  diet: string,
+  password: string
 ) {
-  const password = "student123";
+  const username = rollNumber;
   const user = await prisma.user.create({
     data: {
       role: Role.STUDENT,
       username,
       passwordHash: await bcrypt.hash(password, 10),
-      name,
+      name: `Student ${room}`,
       blockId,
     },
   });
 
   const passId = `TF-${username.toUpperCase()}`;
   const qrSecret = jwt.sign(
-    { sub: user.id, passId, name, room },
+    { sub: user.id, passId, name: `Student ${room}`, room },
     QR_SECRET,
     { algorithm: "HS256", expiresIn: "30d" }
   );
@@ -201,6 +171,7 @@ async function createStudent(
       userId: user.id,
       blockId,
       room,
+      rollNumber,
       course,
       semester,
       diet,

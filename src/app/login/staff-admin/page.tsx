@@ -56,6 +56,7 @@ export default function StaffAdminLoginPage() {
         router.push("/dashboard/warden");
       } else {
         setError("Invalid role");
+        setLoading(false);
       }
       router.refresh();
     }
@@ -93,13 +94,13 @@ export default function StaffAdminLoginPage() {
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <FormField
-          label="Email"
-          type="email"
+          label="Email or Username"
+          type="text"
           name="email"
           placeholder={
-            role === "warden" ? "warden.blockc@hostel.edu" : "admin@hostel.edu"
+            role === "warden" ? "e.g. warden.blockA@tiffin.edu" : "e.g. admin"
           }
-          autoComplete="email"
+          autoComplete="username"
         />
         <FormField
           label="Password"
@@ -121,12 +122,6 @@ export default function StaffAdminLoginPage() {
             />
             Stay signed in
           </label>
-          <Link
-            href="/login/student/forgot-password"
-            className="text-ink-soft transition-colors hover:text-ink"
-          >
-            Forgot password?
-          </Link>
         </div>
 
         <button

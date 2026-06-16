@@ -29,7 +29,14 @@ export async function GET(request: Request) {
 
   const students = await prisma.student.findMany({
     where,
-    include: {
+    select: {
+      id: true,
+      room: true,
+      rollNumber: true,
+      course: true,
+      semester: true,
+      diet: true,
+      status: true,
       user: { select: { name: true, email: true, phone: true } },
       block: { select: { name: true } },
     },

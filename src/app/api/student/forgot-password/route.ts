@@ -41,10 +41,29 @@ export async function POST(request: Request) {
 
     const resetTokenExpiry = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
 
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { resetToken, resetTokenExpiry },
-    });
+    try {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { resetToken, resetTokenExpiry },
+      });
+    } catch (err: any) {
+      if (err?.code === "P2002") {
+        // Extremely rare: resetToken collision. Regenerate and retry once.
+        const retrySecret = getResetTokenSecret();
+        const retryToken = jwt.sign(
+          { userId: user.id, purpose: "password-reset" },
+          retrySecret,
+          { expiresIn: "1h" }
+        );
+        const retryExpiry = new Date(Date.now() + 60 * 60 * 1000);
+        await prisma.user.update({
+          where: { id: user.id },
+          data: { resetToken: retryToken, resetTokenExpiry: retryExpiry },
+        });
+      } else {
+        throw err;
+      }
+    }
 
     const resetUrl = `${process.env.NEXTAUTH_URL || "http://localhost:3000"}/login/student/reset-password?token=${resetToken}`;
 

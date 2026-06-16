@@ -124,19 +124,32 @@ export default function NewStudentPage() {
               {...register("room")}
               error={errors.room?.message}
             />
-            <div className="grid grid-cols-2 gap-3">
-              <FormField
-                label="Course"
-                {...register("course")}
-                error={errors.course?.message}
-              />
-              <FormField
-                label="Semester"
-                type="number"
-                {...register("semester", { valueAsNumber: true })}
-                error={errors.semester?.message}
-              />
-            </div>
+            <FormField
+              label="Roll Number"
+              {...register("rollNumber")}
+              error={errors.rollNumber?.message}
+              placeholder="e.g. 2026BTCS1001"
+            />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              label="Course"
+              {...register("course")}
+              error={errors.course?.message}
+            />
+            <FormField
+              label="Semester"
+              type="number"
+              {...register("semester", { valueAsNumber: true })}
+              error={errors.semester?.message}
+            />
+          </div>
+          
+          <div className="rounded-xl bg-surface-2 p-4 text-sm text-ink-soft">
+            <p className="font-medium text-ink">How login works</p>
+            <p className="mt-1 leading-relaxed">
+              Username is set to the roll number. Password is the last 4 digits of the roll number followed by <code className="rounded bg-ink px-1.5 py-0.5 text-xs text-surface">_pass</code>.
+            </p>
           </div>
 
           <div>

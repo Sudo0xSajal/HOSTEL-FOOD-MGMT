@@ -11,6 +11,7 @@ import { toast } from "sonner";
 type Student = {
   id: string;
   room: string;
+  rollNumber?: string | null;
   course: string;
   semester: number;
   diet: string | null;

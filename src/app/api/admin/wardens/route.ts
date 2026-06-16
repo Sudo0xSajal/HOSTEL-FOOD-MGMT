@@ -50,19 +50,31 @@ export async function POST(request: Request) {
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
-    const username = `warden_${uuid().slice(0, 8)}`;
+    // Username is the email — wardens log in with their email
+    const username = email;
 
-    const warden = await prisma.user.create({
-      data: {
-        role: "WARDEN",
-        name,
-        email,
-        phone: phone || null,
-        username,
-        passwordHash,
-        blockId,
-      },
-    });
+    let warden;
+    try {
+      warden = await prisma.user.create({
+        data: {
+          role: "WARDEN",
+          name,
+          email,
+          phone: phone || null,
+          username,
+          passwordHash,
+          blockId,
+        },
+      });
+    } catch (err: any) {
+      if (err?.code === "P2002") {
+        const target = err.meta?.target as string[] | undefined;
+        if (target?.includes("email") || target?.includes("username")) {
+          return NextResponse.json({ error: "A warden with this email already exists" }, { status: 409 });
+        }
+      }
+      throw err;
+    }
 
     // Handle photo upload
     let photoUrl: string | undefined;

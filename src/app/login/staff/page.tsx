@@ -39,6 +39,7 @@ export default function StaffLoginPage() {
         router.push("/dashboard/admin");
       } else {
         setError("Access denied. Use the admin/warden portal instead.");
+        setLoading(false);
       }
       router.refresh();
     }
@@ -72,11 +73,11 @@ export default function StaffLoginPage() {
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <FormField
-          label="Email"
-          type="email"
+          label="Email or Username"
+          type="text"
           name="email"
-          placeholder="staff@hostel.edu"
-          autoComplete="email"
+          placeholder="e.g. staff@hostel.edu"
+          autoComplete="username"
         />
         <FormField
           label="Password"

@@ -47,20 +47,21 @@ model User {
 }
 
 model Student {
-  id       String   @id @default(cuid())
-  userId   String   @unique
-  user     User     @relation(fields: [userId], references: [id])
-  blockId  String
-  block    Block    @relation(fields: [blockId], references: [id])
-  room     String
-  course   String
-  semester Int
-  diet     String?  // VEG | NON_VEG
-  photoUrl String?
-  passId   String   @unique
-  qrSecret String   @unique
-  status   String   @default("ACTIVE")  // ACTIVE | SUSPENDED
-  meals    MealScan[]
+  id         String   @id @default(cuid())
+  userId     String   @unique
+  user       User     @relation(fields: [userId], references: [id])
+  blockId    String
+  block      Block    @relation(fields: [blockId], references: [id])
+  room       String
+  rollNumber String?
+  course     String
+  semester   Int
+  diet       String?  // VEG | NON_VEG
+  photoUrl   String?
+  passId     String   @unique
+  qrSecret   String   @unique
+  status     String   @default("ACTIVE")  // ACTIVE | SUSPENDED
+  meals      MealScan[]
 }
 
 enum MealType {

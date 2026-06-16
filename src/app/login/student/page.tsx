@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { signIn } from "next-auth/react";
+import { signIn, signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import AuthShell from "@/components/AuthShell";
@@ -31,10 +31,18 @@ export default function StudentLoginPage() {
       setError("Invalid username or password");
       setLoading(false);
     } else {
-      // Redirect based on role (handled by API or client)
-      // For simplicity, redirect to student dashboard
-      router.push("/dashboard/student");
-      router.refresh();
+      // Verify the session belongs to a student role
+      const res = await fetch("/api/auth/session");
+      const session = await res.json();
+      if (session?.user?.role === "STUDENT") {
+        router.push("/dashboard/student");
+        router.refresh();
+      } else {
+        // Wrong portal — sign out and show error
+        await signOut({ redirect: false });
+        setError("This portal is for students only. Use the admin & warden sign in.");
+        setLoading(false);
+      }
     }
   };
 
@@ -49,7 +57,7 @@ export default function StudentLoginPage() {
         <FormField
           label="Username"
           name="username"
-          placeholder="e.g. 2026btcs0418"
+          placeholder="e.g. 2026BTCS1001"
           autoComplete="username"
         />
         <FormField
