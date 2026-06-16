@@ -10,6 +10,7 @@ type StudentData = {
   course: string;
   passId: string;
   qrToken: string;
+  photoUrl?: string | null;
 };
 
 export default function StudentPassPage() {

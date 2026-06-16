@@ -9,6 +9,7 @@ import FormField from "@/components/FormField";
 import { studentFormSchema, StudentFormData } from "@/lib/validations/student";
 import { toast } from "sonner";
 import { Copy, CheckCheck } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 
 export default function NewStudentPage() {
   const router = useRouter();
@@ -17,7 +18,7 @@ export default function NewStudentPage() {
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [photo, setPhoto] = useState<File | null>(null);
   const [diet, setDiet] = useState("");
-  const [credentials, setCredentials] = useState<{ username: string; password: string } | null>(null);
+  const [credentials, setCredentials] = useState<{ username: string; password: string; passId: string; qrSecret: string } | null>(null);
   const [copied, setCopied] = useState(false);
 
   const {
@@ -56,8 +57,8 @@ export default function NewStudentPage() {
       }
 
       const result = await res.json();
-      // Show credentials modal before redirecting
-      setCredentials({ username: result.username, password: result.password || "student123" });
+      // Show credentials modal with QR code
+      setCredentials({ username: result.username, password: result.password || "student123", passId: result.passId, qrSecret: result.qrSecret });
       setLoading(false);
     } catch (e) {
       setServerError("Network error");
@@ -205,7 +206,14 @@ export default function NewStudentPage() {
               <p className="mt-1 text-sm text-ink-soft">
                 Share these credentials with the student.
               </p>
-              <div className="mt-5 space-y-3 rounded-xl bg-ink p-4">
+              {/* QR Code */}
+              <div className="mt-5 flex items-center justify-center rounded-xl bg-white p-4">
+                <QRCodeSVG value={credentials.qrSecret} size={160} bgColor="transparent" fgColor="#1a1a2e" level="Q" />
+              </div>
+              {credentials.passId && (
+                <p className="mt-2 text-center font-mono text-[11px] text-ink-soft">Pass ID: {credentials.passId}</p>
+              )}
+              <div className="mt-4 space-y-3 rounded-xl bg-ink p-4">
                 <div>
                   <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-surface/50">Username</p>
                   <p className="font-mono text-lg text-surface">{credentials.username}</p>

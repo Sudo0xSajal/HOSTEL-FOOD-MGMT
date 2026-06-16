@@ -115,7 +115,7 @@ export async function POST(request: Request) {
     // Notify: do not return or log plaintext passwords
     console.log(`Student ${name} created. Username: ${username}`);
 
-    return NextResponse.json({ username, password, passId, message: "Student registered successfully" });
+    return NextResponse.json({ username, password, passId, qrSecret, message: "Student registered successfully" });
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

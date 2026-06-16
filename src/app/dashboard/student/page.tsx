@@ -15,6 +15,7 @@ type StudentData = {
   semester: number;
   passId: string;
   qrToken: string;
+  photoUrl?: string | null;
   todayMeals: string[];
   status: string;
 };
@@ -109,12 +110,25 @@ export default function StudentDashboard() {
           {/* QR Pass Card */}
           <div className="coupon-notch rounded-2xl border border-line bg-surface p-6 theme-sensitive-shadow transition-colors">
             <div className="flex items-center justify-between">
-              <div>
-                <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-soft">Mess Pass</p>
-                <p className="font-display text-xl">{data.name}</p>
+              <div className="flex items-center gap-3">
+                {data.photoUrl ? (
+                  <img
+                    src={data.photoUrl}
+                    alt={data.name}
+                    className="h-12 w-12 rounded-full border-2 border-line object-cover"
+                  />
+                ) : (
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-dashed border-line bg-surface-2">
+                    <span className="font-mono text-[10px] text-ink-soft/50">Photo</span>
+                  </div>
+                )}
+                <div>
+                  <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-soft">Mess Pass</p>
+                  <p className="font-display text-xl">{data.name}</p>
+                </div>
               </div>
               <span
-                className={`rounded-full px-3 py-1 font-mono text-[11px] uppercase tracking-[0.15em] ${
+                className={`shrink-0 rounded-full px-3 py-1 font-mono text-[11px] uppercase tracking-[0.15em] ${
                   data.status === "ACTIVE"
                     ? "bg-curry-soft text-curry"
                     : "bg-brick-soft text-brick"
