@@ -16,6 +16,8 @@ import {
   WifiOff,
   CameraOff,
   RefreshCw,
+  KeyRound,
+  ArrowRight,
 } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
 
