@@ -19,7 +19,7 @@ export default function AdminDashboard() {
     fetch("/api/admin/snapshot")
       .then((res) => res.json())
       .then(setSnapshot)
-      .catch(() => {});
+      .catch(() => console.error('Failed to load snapshot'));
   }, []);
 
   return (

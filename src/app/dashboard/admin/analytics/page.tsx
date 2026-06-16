@@ -16,7 +16,7 @@ export default function AdminAnalyticsPage() {
     fetch("/api/admin/analytics")
       .then((res) => res.json())
       .then(setData)
-      .catch(() => {});
+      .catch(() => console.error('Failed to fetch analytics'));
   }, []);
 
   return (

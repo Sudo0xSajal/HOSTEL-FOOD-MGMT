@@ -2,8 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
-
-const QR_SECRET = process.env.QR_SECRET || "dev-secret-change-me";
+import { getResetTokenSecret } from "@/lib/env";
 
 export async function POST(request: Request) {
   try {
@@ -23,10 +22,11 @@ export async function POST(request: Request) {
       );
     }
 
-    // Verify JWT
+    // Verify JWT using the same secret used to sign it
+    const resetSecret = getResetTokenSecret();
     let payload: { userId: string; purpose: string };
     try {
-      payload = jwt.verify(token, QR_SECRET) as any;
+      payload = jwt.verify(token, resetSecret) as any;
     } catch {
       return NextResponse.json(
         { error: "Invalid or expired reset token" },

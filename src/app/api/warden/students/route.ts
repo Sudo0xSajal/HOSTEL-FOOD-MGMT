@@ -10,7 +10,7 @@ import path from "path";
 
 export async function POST(request: Request) {
   const session = await auth();
-  if (!session || !session.user || !("role" in session.user) || session.user.role !== "WARDEN") {
+  if (!session || !session.user || session.user.role !== "WARDEN") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -118,7 +118,7 @@ export async function POST(request: Request) {
 
 export async function GET(request: Request) {
   const session = await auth();
-  if (!session || !session.user || !("role" in session.user) || session.user.role !== "WARDEN") {
+  if (!session || !session.user || session.user.role !== "WARDEN") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

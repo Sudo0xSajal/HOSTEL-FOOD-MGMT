@@ -17,7 +17,7 @@ export default function WardenDashboard() {
     fetch("/api/warden/snapshot")
       .then((res) => res.json())
       .then(setStats)
-      .catch(() => {});
+      .catch(() => console.error('Failed to fetch snapshot'));
   }, []);
 
   return (

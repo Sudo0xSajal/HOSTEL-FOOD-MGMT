@@ -122,7 +122,7 @@ export default function StaffAdminLoginPage() {
             Stay signed in
           </label>
           <Link
-            href="#"
+            href="/login/student/forgot-password"
             className="text-ink-soft transition-colors hover:text-ink"
           >
             Forgot password?

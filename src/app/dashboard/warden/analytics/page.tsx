@@ -19,7 +19,7 @@ export default function WardenAnalyticsPage() {
     fetch("/api/warden/analytics")
       .then((res) => res.json())
       .then(setData)
-      .catch(() => {});
+      .catch(() => console.error('Failed to fetch analytics'));
   }, []);
 
   return (

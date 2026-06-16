@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 
 export async function GET() {
   const session = await auth();
-  if (!session || !session.user || !("role" in session.user) || (session.user.role !== "STAFF" && session.user.role !== "SUPER_ADMIN")) {
+  if (!session || !session.user || (session.user.role !== "STAFF" && session.user.role !== "SUPER_ADMIN")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import jwt from "jsonwebtoken";
-
-const QR_SECRET = process.env.QR_SECRET || "dev-secret-change-me";
+import { getResetTokenSecret } from "@/lib/env";
 
 export async function POST(request: Request) {
   try {
@@ -24,19 +23,19 @@ export async function POST(request: Request) {
 
     // Always return the same message to avoid user enumeration
     if (!user) {
-      console.log(
-        `[Forgot Password] No student found for username/email: ${username}`
-      );
       return NextResponse.json({
         message:
           "If an account exists with that username, a reset link has been logged to the console.",
       });
     }
 
+    // Use a dedicated secret for reset tokens (not the QR secret)
+    const resetSecret = getResetTokenSecret();
+
     // Generate reset token (JWT with 1-hour expiry)
     const resetToken = jwt.sign(
       { userId: user.id, purpose: "password-reset" },
-      QR_SECRET,
+      resetSecret,
       { expiresIn: "1h" }
     );
 

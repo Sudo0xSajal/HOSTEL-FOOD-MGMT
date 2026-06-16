@@ -16,7 +16,7 @@ export default function AdminBlocksPage() {
     fetch("/api/admin/blocks")
       .then((res) => res.json())
       .then(setBlocks)
-      .catch(() => {});
+      .catch(() => console.error('Failed to fetch blocks'));
   }, []);
 
   return (

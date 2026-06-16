@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import jwt from "jsonwebtoken";
+import jwt, { type JwtPayload } from "jsonwebtoken";
 import type { MealType } from "@prisma/client";
 
 export async function POST(request: Request) {
   const session = await auth();
-  if (!session || !session.user || !("role" in session.user) || (session.user.role !== "STAFF" && session.user.role !== "SUPER_ADMIN")) {
+  if (!session || !session.user || (session.user.role !== "STAFF" && session.user.role !== "SUPER_ADMIN")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -33,9 +33,9 @@ export async function POST(request: Request) {
     const mealEnum = mealUpper as unknown as MealType;
 
     // Verify JWT
-    let payload: any;
+    let payload: JwtPayload & { sub: string; passId: string; name: string; room: string };
     try {
-      payload = jwt.verify(qrToken, QR_SECRET);
+      payload = jwt.verify(qrToken, QR_SECRET) as JwtPayload & { sub: string; passId: string; name: string; room: string };
     } catch {
       return NextResponse.json({ status: "invalid", message: "Invalid QR code" }, { status: 200 });
     }

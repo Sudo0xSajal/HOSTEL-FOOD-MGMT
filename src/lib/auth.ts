@@ -16,7 +16,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
       async authorize(credentials) {
         if (!credentials?.username || !credentials?.password) return null;
-        const { username, password } = credentials;
+        const username = credentials.username as string;
+        const password = credentials.password as string;
         const user = await prisma.user.findFirst({
           where: {
             OR: [{ email: username }, { username: username }],
@@ -36,13 +37,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
   callbacks: {
     jwt({ token, user }) {
-      if (user) token.role = (user as any).role;
+      if (user) {
+        token.sub = user.id;
+        token.role = user.role;
+      }
       return token;
     },
     session({ session, token }) {
       if (session.user) {
-        session.user.id = token.sub!;
-        session.user.role = token.role as string;
+        session.user.id = token.sub as string;
+        session.user.role = (token.role as string) || "";
       }
       return session;
     },

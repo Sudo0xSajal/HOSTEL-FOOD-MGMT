@@ -99,19 +99,25 @@ export default function ScannerPage() {
 
   // Initial recent scans load
   useEffect(() => {
+    let cancelled = false;
     fetch("/api/scanner/scan/recent")
       .then((res) => res.json())
-      .then((data) => setLog(data))
+      .then((data) => { if (!cancelled) setLog(data); })
       .catch(() => {});
     const interval = setInterval(() => {
       fetch("/api/scanner/scan/recent")
         .then((res) => res.json())
-        .then((data) => setLog(data))
+        .then((data) => { if (!cancelled) setLog(data); })
         .catch(() => {});
     }, 10000);
     return () => {
+      cancelled = true;
       clearInterval(interval);
-      stopCamera();
+      (async () => {
+        try {
+          await stopCamera();
+        } catch { /* ignore cleanup errors */ }
+      })();
     };
   }, []);
 

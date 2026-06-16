@@ -38,7 +38,7 @@ export default function AdminStudentsPage() {
       setStudents(data.students || []);
       if (data.filters?.courses) setCourses(data.filters.courses);
     } catch {
-      // ignore
+      console.error('Failed to fetch students');
     } finally {
       setLoading(false);
     }
