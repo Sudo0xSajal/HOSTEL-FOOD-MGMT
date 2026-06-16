@@ -10,7 +10,6 @@ import { toast } from "sonner";
 type Student = {
   id: string;
   room: string;
-  rollNumber?: string | null;
   course: string;
   semester: number;
   diet: string | null;
@@ -106,20 +105,19 @@ export default function AdminStudentsPage() {
               <thead className="bg-surface-2">
                 <tr>
                   <th className="px-5 py-3 text-left font-mono text-[10px] uppercase tracking-[0.15em] text-ink-soft">Name</th>
-                  <th className="px-5 py-3 text-left font-mono text-[10px] uppercase tracking-[0.15em] text-ink-soft">Roll No</th>
                   <th className="px-5 py-3 text-left font-mono text-[10px] uppercase tracking-[0.15em] text-ink-soft">Room</th>
                   <th className="px-5 py-3 text-left font-mono text-[10px] uppercase tracking-[0.15em] text-ink-soft">Course</th>
                   <th className="px-5 py-3 text-left font-mono text-[10px] uppercase tracking-[0.15em] text-ink-soft">Sem</th>
                   <th className="px-5 py-3 text-left font-mono text-[10px] uppercase tracking-[0.15em] text-ink-soft">Diet</th>
                   <th className="px-5 py-3 text-left font-mono text-[10px] uppercase tracking-[0.15em] text-ink-soft">Block</th>
                   <th className="px-5 py-3 text-left font-mono text-[10px] uppercase tracking-[0.15em] text-ink-soft">Status</th>
+                  <th className="px-5 py-3 text-right font-mono text-[10px] uppercase tracking-[0.15em] text-ink-soft">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {students.map((s) => (
                   <tr key={s.id} className="transition-colors hover:bg-surface-2/50">
                     <td className="px-5 py-4 font-medium text-ink">{s.user.name}</td>
-                    <td className="px-5 py-4 font-mono text-ink-soft">{s.rollNumber || '—'}</td>
                     <td className="px-5 py-4 font-mono text-ink-soft">{s.room}</td>
                     <td className="px-5 py-4 text-ink">{s.course}</td>
                     <td className="px-5 py-4 font-mono text-ink-soft">{s.semester}</td>

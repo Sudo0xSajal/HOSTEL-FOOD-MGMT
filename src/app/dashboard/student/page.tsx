@@ -15,7 +15,7 @@ type StudentData = {
   semester: number;
   passId: string;
   qrToken: string;
-  photoUrl?: string | null;
+  photoUrl?: string;
   todayMeals: string[];
   status: string;
 };
@@ -53,6 +53,10 @@ export default function StudentDashboard() {
       .then((d) => {
         setData(d);
         setLoading(false);
+      })
+      .catch(() => {
+        toast.error("Failed to load profile");
+        setLoading(false);
       });
   }, []);
 
@@ -88,7 +92,11 @@ export default function StudentDashboard() {
       </DashboardShell>
     );
   if (!data)
-    return <DashboardShell><div className="py-20 text-center text-ink-soft">Profile not found.</div></DashboardShell>;
+    return (
+      <DashboardShell>
+        <div className="py-20 text-center text-ink-soft">Profile not found.</div>
+      </DashboardShell>
+    );
 
   return (
     <DashboardShell>
@@ -109,22 +117,24 @@ export default function StudentDashboard() {
         <div className="grid gap-8 lg:grid-cols-2">
           {/* QR Pass Card */}
           <div className="coupon-notch rounded-2xl border border-line bg-surface p-6 theme-sensitive-shadow transition-colors">
-            <div className="flex items-center justify-between">
+
+            {/* Card header: photo + name + status */}
+            <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 {data.photoUrl ? (
                   <img
                     src={data.photoUrl}
                     alt={data.name}
-                    className="h-12 w-12 rounded-full border-2 border-line object-cover"
+                    className="h-12 w-12 rounded-xl object-cover shrink-0"
                   />
                 ) : (
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-dashed border-line bg-surface-2">
-                    <span className="font-mono text-[10px] text-ink-soft/50">Photo</span>
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-curry-soft font-display text-xl font-bold text-curry">
+                    {data.name.charAt(0).toUpperCase()}
                   </div>
                 )}
                 <div>
                   <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-soft">Mess Pass</p>
-                  <p className="font-display text-xl">{data.name}</p>
+                  <p className="font-display text-xl leading-tight">{data.name}</p>
                 </div>
               </div>
               <span
@@ -137,9 +147,27 @@ export default function StudentDashboard() {
                 {data.status}
               </span>
             </div>
-            <div className="mt-5 flex items-center justify-center rounded-xl bg-ink p-5">
-              <QRCodeSVG value={data.qrToken} size={180} bgColor="transparent" fgColor="#f4f6f2" />
+
+            {/* QR Code — white background with black dots for universal scanner compatibility */}
+            <div className="mt-5 flex items-center justify-center rounded-xl bg-white p-5">
+              {data.qrToken ? (
+                <QRCodeSVG
+                  value={data.qrToken}
+                  size={180}
+                  bgColor="#ffffff"
+                  fgColor="#000000"
+                  level="M"
+                />
+              ) : (
+                <div className="flex h-[180px] w-[180px] items-center justify-center rounded-lg border-2 border-dashed border-gray-200">
+                  <p className="text-center text-xs text-gray-400 font-mono uppercase tracking-widest">
+                    QR unavailable
+                  </p>
+                </div>
+              )}
             </div>
+
+            {/* Details */}
             <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-dashed border-line pt-4 font-mono text-xs">
               <div>
                 <dt className="text-ink-soft">Room</dt>
@@ -192,7 +220,9 @@ export default function StudentDashboard() {
                 <h2 className="font-display text-xl text-ink mb-4">Change Password</h2>
                 <form onSubmit={handleSubmit(onChangePassword)} className="space-y-4">
                   <div>
-                    <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.1em] text-ink-soft">Current Password</label>
+                    <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.1em] text-ink-soft">
+                      Current Password
+                    </label>
                     <input
                       type="password"
                       {...register("currentPassword")}
@@ -203,7 +233,9 @@ export default function StudentDashboard() {
                     )}
                   </div>
                   <div>
-                    <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.1em] text-ink-soft">New Password</label>
+                    <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.1em] text-ink-soft">
+                      New Password
+                    </label>
                     <input
                       type="password"
                       {...register("newPassword")}
@@ -214,7 +246,9 @@ export default function StudentDashboard() {
                     )}
                   </div>
                   <div>
-                    <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.1em] text-ink-soft">Confirm New Password</label>
+                    <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.1em] text-ink-soft">
+                      Confirm New Password
+                    </label>
                     <input
                       type="password"
                       {...register("confirmPassword")}

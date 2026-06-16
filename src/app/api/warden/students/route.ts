@@ -30,34 +30,29 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Warden not assigned to block" }, { status: 400 });
     }
 
-    const { name, email, phone, room, rollNumber, course, semester } = parsed.data;
+    const { name, email, phone, room, course, semester } = parsed.data;
     const diet = (formData.get("diet") as string) || null;
 
-    // Username is the roll number; password = last 4 digits + "_pass"
-    const username = rollNumber;
-    const last4 = rollNumber.slice(-4);
-    const password = `${last4}_pass`;
+    // Generate username and password
+    const rollPrefix = course === "B.Tech" ? "btcs" : "btec";
+    const sem = String(semester).padStart(2, "0");
+    const randomNum = Math.floor(1000 + Math.random() * 9000);
+    const username = `2026${rollPrefix}${randomNum}`;
+    const password = `pass${randomNum}`;
+    const passwordHash = await bcrypt.hash(password, 10);
 
-    let user;
-    try {
-      const passwordHash = await bcrypt.hash(password, 10);
-      user = await prisma.user.create({
-        data: {
-          role: "STUDENT",
-          username,
-          email: email || null,
-          passwordHash,
-          name,
-          phone,
-          blockId: warden.blockId,
-        },
-      });
-    } catch (err: any) {
-      if (err?.code === "P2002") {
-        return NextResponse.json({ error: "A student with this roll number already exists" }, { status: 409 });
-      }
-      throw err;
-    }
+    // Create user
+    const user = await prisma.user.create({
+      data: {
+        role: "STUDENT",
+        username,
+        email: email || null,
+        passwordHash,
+        name,
+        phone,
+        blockId: warden.blockId,
+      },
+    });
 
     // Require QR secret to be configured
     const QR_SECRET = process.env.QR_SECRET;
@@ -101,7 +96,6 @@ export async function POST(request: Request) {
         userId: user.id,
         blockId: warden.blockId,
         room,
-        rollNumber,
         course,
         semester,
         diet,
@@ -112,10 +106,10 @@ export async function POST(request: Request) {
       },
     });
 
-    // Notify: do not return or log plaintext passwords
+    // Notify: do not log plaintext passwords
     console.log(`Student ${name} created. Username: ${username}`);
 
-    return NextResponse.json({ username, password, passId, qrSecret, message: "Student registered successfully" });
+    return NextResponse.json({ username, password, passId, message: "Student registered successfully" });
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
@@ -135,30 +129,26 @@ export async function GET(request: Request) {
     select: { blockId: true },
   });
 
+  if (!warden?.blockId) {
+    return NextResponse.json({ error: "Warden not assigned to block" }, { status: 400 });
+  }
+
   const students = await prisma.student.findMany({
-      where: {
-        blockId: warden!.blockId!,
-        OR: query
-          ? [
-              { user: { name: { contains: query, mode: "insensitive" } } },
-              { room: { contains: query, mode: "insensitive" } },
-              { course: { contains: query, mode: "insensitive" } },
-            ]
-          : undefined,
-      },
-      select: {
-        id: true,
-        room: true,
-        rollNumber: true,
-        course: true,
-        semester: true,
-        diet: true,
-        passId: true,
-        status: true,
-        user: { select: { name: true, email: true, phone: true } },
-      },
-      orderBy: { room: "asc" },
-    });
+    where: {
+      blockId: warden.blockId,
+      OR: query
+        ? [
+            { user: { name: { contains: query, mode: "insensitive" } } },
+            { room: { contains: query, mode: "insensitive" } },
+            { course: { contains: query, mode: "insensitive" } },
+          ]
+        : undefined,
+    },
+    include: {
+      user: { select: { name: true, email: true, phone: true } },
+    },
+    orderBy: { room: "asc" },
+  });
 
   return NextResponse.json(students);
 }

@@ -9,8 +9,7 @@ import { usePathname } from "next/navigation";
 
 const NAV_LINKS: Record<string, { href: string; label: string }[]> = {
   STUDENT: [
-    { href: "/dashboard/student", label: "Home" },
-    { href: "/dashboard/student/pass", label: "QR Pass" },
+    { href: "/dashboard/student", label: "Mess Pass" },
     { href: "/dashboard/student/history", label: "History" },
   ],
   WARDEN: [
