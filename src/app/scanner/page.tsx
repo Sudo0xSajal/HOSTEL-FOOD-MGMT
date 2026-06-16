@@ -16,8 +16,7 @@ import {
   WifiOff,
   CameraOff,
   RefreshCw,
-  KeyRound,
-  ArrowRight,
+  ShieldAlert,
 } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
 
@@ -40,51 +39,89 @@ type ScanResult = {
   errorMessage?: string;
 };
 
+type CameraErrorType = "insecure" | "permission" | "notfound" | "inuse" | "generic" | null;
+
+function normaliseError(err: unknown): string {
+  if (typeof err === "string") return err;
+  if (err instanceof Error) return err.message;
+  return String(err);
+}
+
+function classifyError(err: unknown): CameraErrorType {
+  const msg = normaliseError(err);
+  if (msg.includes("NotAllowedError") || msg.includes("not allowed by the user agent") || msg.includes("Permission denied")) return "permission";
+  if (msg.includes("NotFoundError") || msg.includes("Requested device not found")) return "notfound";
+  if (msg.includes("NotReadableError") || msg.includes("Could not start video source")) return "inuse";
+  if (msg.includes("SecurityError") || msg.includes("secure context")) return "insecure";
+  if (msg.includes("OverconstrainedError") || msg.includes("environment")) return null;
+  return "generic";
+}
+
+const ERROR_UI: Record<NonNullable<CameraErrorType>, { title: string; detail: string; showHttpsHint?: boolean }> = {
+  insecure: {
+    title: "HTTPS required for camera",
+    detail: "Browsers only allow camera on secure pages. Run: npm run dev (HTTPS is now enabled automatically).",
+    showHttpsHint: true,
+  },
+  permission: {
+    title: "Camera permission denied",
+    detail: "Tap the camera/lock icon in your browser's address bar → set Camera to Allow → retry.",
+  },
+  notfound: {
+    title: "No camera found",
+    detail: "This device doesn't appear to have a camera, or it isn't connected.",
+  },
+  inuse: {
+    title: "Camera in use",
+    detail: "Another app or tab is using the camera. Close it and retry.",
+  },
+  generic: {
+    title: "Unable to access camera",
+    detail: "Check your browser settings and make sure camera access is allowed for this site.",
+  },
+};
+
 export default function ScannerPage() {
   const [meal, setMeal] = useState<MealKey>("lunch");
   const [log, setLog] = useState<ScanResult[]>([]);
   const [lastResult, setLastResult] = useState<ScanResult | null>(null);
   const [scanning, setScanning] = useState(false);
   const [camLoading, setCamLoading] = useState(false);
-  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [cameraError, setCameraError] = useState<CameraErrorType>(null);
+
   const scannerRef = useRef<Html5Qrcode | null>(null);
+  const isStartedRef = useRef(false);
   const startingRef = useRef(false);
+
   const cameraDivId = "qr-scanner-viewfinder";
 
-  // Helper to request camera permission explicitly
-  const requestCameraPermission = async (): Promise<boolean> => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-      stream.getTracks().forEach((track) => track.stop());
-      return true;
-    } catch (err) {
-      console.error("Permission request error:", err);
-      return false;
-    }
+  const safeStop = async (scanner: Html5Qrcode | null) => {
+    if (!scanner || !isStartedRef.current) return;
+    try { await scanner.stop(); } catch { /* ignore */ }
+    finally { isStartedRef.current = false; }
   };
 
   const startCamera = async () => {
-    // Stop any existing scanner first
-    if (scannerRef.current) {
-      try {
-        await scannerRef.current.stop();
-      } catch (e) {
-        // ignore
-      }
-      scannerRef.current = null;
+    if (typeof window !== "undefined" && !window.isSecureContext) {
+      setCameraError("insecure");
+      return;
     }
-
+    await safeStop(scannerRef.current);
+    scannerRef.current = null;
     setCameraError(null);
     setCamLoading(true);
     setScanning(true);
   };
 
   const stopCamera = async () => {
+    await safeStop(scannerRef.current);
     setScanning(false);
   };
 
   const onScanSuccess = async (decodedText: string) => {
-    await stopCamera();
+    await safeStop(scannerRef.current);
+    setScanning(false);
+
     try {
       const res = await fetch("/api/scanner/scan", {
         method: "POST",
@@ -94,17 +131,11 @@ export default function ScannerPage() {
 
       if (!res.ok) {
         let errorMsg = `Server error (${res.status})`;
-        try {
-          const errData = await res.json();
-          errorMsg = errData.error || errorMsg;
-        } catch {
-          // ignore JSON parse error
-        }
+        try { const e = await res.json(); errorMsg = e.error || errorMsg; } catch { /* ignore */ }
         throw new Error(errorMsg);
       }
 
       const data = await res.json();
-
       const newEntry: ScanResult = {
         id: Date.now(),
         name: data.name || "Unknown",
@@ -115,143 +146,113 @@ export default function ScannerPage() {
       };
       setLastResult(newEntry);
       setLog((prev) => [newEntry, ...prev].slice(0, 8));
-    } catch (error: any) {
-      console.error("Scan API error:", error);
-      const errorEntry: ScanResult = {
+    } catch (error: unknown) {
+      setLastResult({
         id: Date.now(),
         name: "Network Error",
         room: "",
         meal,
         time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
         status: "error",
-        errorMessage: error.message || "Failed to reach server. Check your connection.",
-      };
-      setLastResult(errorEntry);
+        errorMessage: error instanceof Error ? error.message : "Failed to reach server.",
+      });
     }
 
-    // Restart camera after a short delay
     setTimeout(() => startCamera(), 2000);
   };
 
-  // Effect to initialise / clean up the scanner based on `scanning` state
   useEffect(() => {
-    let scanner: Html5Qrcode | null = null;
+    let localScanner: Html5Qrcode | null = null;
 
-    if (scanning) {
-      // Prevent multiple start attempts
-      if (startingRef.current) return;
-      startingRef.current = true;
+    if (!scanning) return;
+    if (startingRef.current) return;
+    startingRef.current = true;
 
-      const element = document.getElementById(cameraDivId);
-      if (!element) {
-        console.error("Viewfinder element not found");
-        setScanning(false);
-        setCamLoading(false);
-        startingRef.current = false;
-        return;
-      }
+    const element = document.getElementById(cameraDivId);
+    if (!element) {
+      setScanning(false);
+      setCamLoading(false);
+      startingRef.current = false;
+      return;
+    }
 
-      // Ensure any previous scanner is gone
-      if (scannerRef.current) {
-        scannerRef.current.stop().catch(console.error);
-        scannerRef.current = null;
-      }
+    localScanner = new Html5Qrcode(cameraDivId, { verbose: false });
+    scannerRef.current = localScanner;
 
-      scanner = new Html5Qrcode(cameraDivId);
-      scannerRef.current = scanner;
+    // qrbox as a function so it always stays centred and proportional
+    const config = {
+      fps: 10,
+      qrbox: (w: number, h: number) => {
+        const size = Math.min(w, h) * 0.65;
+        return { width: Math.round(size), height: Math.round(size) };
+      },
+    };
 
-      // Try to start with environment camera, fallback to user if needed
-      const config = {
-        fps: 10,
-        qrbox: { width: 250, height: 250 },
-      };
+    const handleCameraError = (err: unknown) => {
+      const type = classifyError(err);
+      setCameraError(type ?? "generic");
+      setCamLoading(false);
+      setScanning(false);
+      startingRef.current = false;
+      isStartedRef.current = false;
+    };
 
-      scanner
-        .start({ facingMode: "environment" }, config, onScanSuccess, undefined)
+    const tryStart = (facingMode: "environment" | "user") =>
+      localScanner!
+        .start({ facingMode }, config, onScanSuccess, undefined)
         .then(() => {
+          isStartedRef.current = true;
           setCamLoading(false);
           setCameraError(null);
           startingRef.current = false;
-        })
-        .catch((err) => {
-          console.error("Camera start error:", err);
-          let errorMsg = "Unable to access camera.";
-
-          // Try once more with 'user' facing mode as fallback
-          if (err?.message?.includes("environment")) {
-            scanner
-              .start({ facingMode: "user" }, config, onScanSuccess, undefined)
-              .then(() => {
-                setCamLoading(false);
-                setCameraError(null);
-                startingRef.current = false;
-              })
-              .catch((fallbackErr) => {
-                handleCameraError(fallbackErr);
-              });
-            return; // Don't set error yet; we're trying fallback
-          }
-
-          handleCameraError(err);
         });
 
-      const handleCameraError = (err: any) => {
-        let msg = "Unable to access camera.";
-        if (err === "NotAllowedError" || err?.message?.includes("NotAllowedError")) {
-          msg = "Camera permission denied. Please allow camera access in your browser settings and try again.";
-        } else if (err === "NotFoundError" || err?.message?.includes("NotFoundError")) {
-          msg = "No camera found on this device.";
-        } else if (err === "NotReadableError" || err?.message?.includes("NotReadableError")) {
-          msg = "Camera is already in use by another application.";
-        } else if (err === "SecurityError" || err?.message?.includes("SecurityError")) {
-          msg = "Camera access blocked due to security policy. Please use HTTPS or localhost.";
-        }
-        setCameraError(msg);
-        setCamLoading(false);
-        setScanning(false);
-        startingRef.current = false;
-      };
-    }
+    tryStart("environment").catch((err) => {
+      if (classifyError(err) === null) {
+        tryStart("user").catch(handleCameraError);
+      } else {
+        handleCameraError(err);
+      }
+    });
 
     return () => {
-      if (scanner) {
-        scanner.stop().catch(console.error);
-        scannerRef.current = null;
-        startingRef.current = false;
+      if (localScanner && isStartedRef.current) {
+        localScanner.stop().catch(() => {});
+        isStartedRef.current = false;
       }
+      startingRef.current = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scanning]);
 
-  // Initial recent scans load + periodic refresh
   useEffect(() => {
     let cancelled = false;
     const loadRecent = () => {
       if (cancelled) return;
       fetch("/api/scanner/scan/recent")
-        .then((res) => res.json())
+        .then((r) => r.json())
         .then((data) => { if (!cancelled) setLog(data); })
         .catch(() => {});
     };
-
     loadRecent();
     const interval = setInterval(loadRecent, 10000);
     return () => {
       cancelled = true;
       clearInterval(interval);
-      if (scannerRef.current) {
-        scannerRef.current.stop().catch(console.error);
-        scannerRef.current = null;
-      }
+      safeStop(scannerRef.current);
+      scannerRef.current = null;
       setScanning(false);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Clear last result after 8 seconds
   useEffect(() => {
     if (!lastResult) return;
-    const timer = setTimeout(() => setLastResult(null), 8000);
-    return () => clearTimeout(timer);
+    const t = setTimeout(() => setLastResult(null), 8000);
+    return () => clearTimeout(t);
   }, [lastResult]);
+
+  const errorInfo = cameraError ? ERROR_UI[cameraError] : null;
 
   return (
     <div className="flex flex-1 flex-col">
@@ -282,12 +283,12 @@ export default function ScannerPage() {
               <button
                 key={key}
                 onClick={() => setMeal(key)}
+                disabled={scanning}
                 className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition-colors ${
                   meal === key
                     ? "border-ink bg-ink text-surface"
                     : "border-line bg-surface text-ink-soft hover:text-ink"
                 }`}
-                disabled={scanning}
               >
                 <Icon size={16} />
                 {label}
@@ -296,71 +297,81 @@ export default function ScannerPage() {
           </div>
         </div>
 
-        {/* Viewfinder */}
-        <div className="mt-8 overflow-hidden rounded-2xl border border-line bg-ink">
-          <div className="relative aspect-[4/3] sm:aspect-[16/9]">
-            <div id={cameraDivId} className="h-full w-full" />
+        {/* ── Viewfinder ── */}
+        <div className="mt-8 overflow-hidden rounded-2xl border border-line bg-black">
+          {/*
+            Height is fixed so the camera feed has room to breathe.
+            html5-qrcode mounts a <video> + its own scan-box inside #cameraDivId.
+            We do NOT layer any extra overlay on top — that caused the double-box.
+          */}
+          <div className="relative" style={{ minHeight: 320 }}>
 
+            {/* Camera feed target — html5-qrcode owns everything inside here */}
+            <div id={cameraDivId} className="w-full" />
+
+            {/* ── Idle prompt ── */}
             {!scanning && !camLoading && !cameraError && (
               <button
                 onClick={startCamera}
-                className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-surface/70 transition-colors hover:text-surface"
+                className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white/60 transition-colors hover:text-white/90"
               >
-                <ScanLine size={40} strokeWidth={1.25} />
+                <ScanLine size={44} strokeWidth={1.25} />
                 <span className="font-mono text-xs uppercase tracking-[0.2em]">
                   Tap to start camera
                 </span>
               </button>
             )}
 
+            {/* ── Loading ── */}
             {camLoading && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-surface/70">
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black text-white/60">
                 <Loader2 size={32} className="animate-spin" />
                 <span className="font-mono text-xs uppercase tracking-[0.2em]">
-                  Starting camera...
+                  Starting camera…
                 </span>
               </div>
             )}
 
-            {cameraError && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-saffron p-6 text-center">
-                <CameraOff size={40} strokeWidth={1.25} />
-                <p className="text-sm font-medium">{cameraError}</p>
-                <button
-                  onClick={startCamera}
-                  className="mt-2 flex items-center gap-2 rounded-xl bg-surface/20 px-4 py-2 text-sm text-surface transition-colors hover:bg-surface/30"
-                >
-                  <RefreshCw size={16} />
-                  Retry
-                </button>
-                <p className="text-xs text-surface/50 mt-2">
-                  {typeof window !== "undefined" && !window.isSecureContext && (
-                    <span>⚠️ Page not served over HTTPS. Camera may be blocked.</span>
-                  )}
-                </p>
+            {/* ── Error ── */}
+            {errorInfo && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/90 p-6 text-center text-saffron">
+                {cameraError === "insecure"
+                  ? <ShieldAlert size={40} strokeWidth={1.25} />
+                  : <CameraOff size={40} strokeWidth={1.25} />}
+
+                <div>
+                  <p className="text-sm font-semibold">{errorInfo.title}</p>
+                  <p className="mt-1 text-xs text-white/50 leading-relaxed max-w-xs">{errorInfo.detail}</p>
+                </div>
+
+                {errorInfo.showHttpsHint && (
+                  <div className="mt-1 rounded-xl bg-white/10 px-4 py-3 text-left text-xs text-white/70 space-y-1 w-full max-w-xs">
+                    <p className="font-semibold text-white/90">How to fix:</p>
+                    <p>• Restart dev server — HTTPS is now on by default</p>
+                    <p>• Open <span className="font-mono">https://192.168.x.x:3000</span></p>
+                    <p>• Accept the self-signed cert warning once</p>
+                  </div>
+                )}
+
+                {cameraError !== "insecure" && (
+                  <button
+                    onClick={startCamera}
+                    className="mt-2 flex items-center gap-2 rounded-xl bg-white/20 px-4 py-2 text-sm text-white transition-colors hover:bg-white/30"
+                  >
+                    <RefreshCw size={16} /> Retry
+                  </button>
+                )}
               </div>
             )}
 
+            {/* ── Stop button (shown while scanning, top-right corner) ── */}
             {scanning && !cameraError && (
-              <>
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-0"
-                  style={{
-                    background:
-                      "linear-gradient(to bottom, rgba(16,23,19,0.08), rgba(0,0,0,0.15))",
-                  }}
-                />
-                <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                  <div className="h-48 w-48 rounded-2xl border-2 border-curry/50" />
-                </div>
-                <button
-                  onClick={stopCamera}
-                  className="absolute right-3 top-3 rounded-full bg-ink/60 p-2 text-surface backdrop-blur-sm transition-colors hover:bg-ink/80"
-                >
-                  <StopCircle size={20} />
-                </button>
-              </>
+              <button
+                onClick={stopCamera}
+                className="absolute right-3 top-3 z-10 rounded-full bg-black/60 p-2 text-white backdrop-blur-sm transition-colors hover:bg-black/80"
+              >
+                <StopCircle size={20} />
+              </button>
             )}
           </div>
         </div>
@@ -373,9 +384,7 @@ export default function ScannerPage() {
                 ? "border-curry/30 bg-curry-soft text-curry"
                 : lastResult.status === "duplicate"
                   ? "border-brick/30 bg-brick-soft text-brick"
-                  : lastResult.status === "error"
-                    ? "border-saffron/30 bg-saffron-soft text-saffron"
-                    : "border-saffron/30 bg-saffron-soft text-saffron"
+                  : "border-saffron/30 bg-saffron-soft text-saffron"
             }`}
           >
             {lastResult.status === "success" ? (
@@ -411,34 +420,20 @@ export default function ScannerPage() {
           <p className="font-mono text-xs uppercase tracking-[0.2em] text-ink-soft">Recent scans</p>
           <ul className="mt-3 divide-y divide-line rounded-2xl border border-line bg-surface">
             {log.length === 0 ? (
-              <li className="px-5 py-8 text-center text-sm text-ink-soft">
-                No scans yet today.
-              </li>
+              <li className="px-5 py-8 text-center text-sm text-ink-soft">No scans yet today.</li>
             ) : (
               log.map((entry) => (
                 <li key={entry.id} className="flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-surface-2/50">
                   <div>
                     <p className="text-sm font-medium text-ink">{entry.name}</p>
-                    <p className="font-mono text-xs text-ink-soft">
-                      Room {entry.room} · {entry.meal}
-                    </p>
+                    <p className="font-mono text-xs text-ink-soft">Room {entry.room} · {entry.meal}</p>
                   </div>
                   <div className="text-right">
                     <p className="font-mono text-xs text-ink-soft">{entry.time}</p>
-                    <p
-                      className={`mt-0.5 font-mono text-xs uppercase tracking-[0.1em] ${
-                        entry.status === "success"
-                          ? "text-curry"
-                          : entry.status === "duplicate"
-                            ? "text-brick"
-                            : "text-saffron"
-                      }`}
-                    >
-                      {entry.status === "success"
-                        ? "Logged"
-                        : entry.status === "duplicate"
-                          ? "Duplicate"
-                          : "Invalid"}
+                    <p className={`mt-0.5 font-mono text-xs uppercase tracking-[0.1em] ${
+                      entry.status === "success" ? "text-curry" : entry.status === "duplicate" ? "text-brick" : "text-saffron"
+                    }`}>
+                      {entry.status === "success" ? "Logged" : entry.status === "duplicate" ? "Duplicate" : "Invalid"}
                     </p>
                   </div>
                 </li>
