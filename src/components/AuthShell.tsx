@@ -21,13 +21,20 @@ export default function AuthShell({
     <div className="flex flex-1 flex-col">
       <header className="border-b border-line">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
-          <Link href="/" className="flex items-baseline gap-2">
-            <span className="font-display text-2xl tracking-tight">
-              Tiffin
-            </span>
-            <span className="hidden font-mono text-[11px] uppercase tracking-[0.2em] text-ink-soft sm:inline">
-              Hostel Mess Desk
-            </span>
+          <Link href="/" className="flex items-center gap-3">
+            <img
+              src="https://www.bbit.edu.in/assets/frontend_template/img/logo.png"
+              alt="BBIT College Logo"
+              className="h-10 w-auto object-contain"
+            />
+            <div className="flex flex-col leading-none">
+              <span className="font-display text-xl tracking-tight text-ink">
+                Tiffin
+              </span>
+              <span className="hidden font-mono text-[10px] uppercase tracking-[0.2em] text-ink-soft sm:inline">
+                Hostel Mess Desk
+              </span>
+            </div>
           </Link>
           <div className="flex items-center gap-4">
             <Link

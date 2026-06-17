@@ -3,9 +3,8 @@
 import { useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import AuthShell from "@/components/AuthShell";
-import FormField from "@/components/FormField";
-import { toast } from "sonner";
+import { GraduationCap } from "lucide-react";
+import LoginShell from "@/components/LoginShell";
 
 function ResetForm() {
   const searchParams = useSearchParams();
@@ -13,23 +12,25 @@ function ResetForm() {
   const token = searchParams.get("token");
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
+  const [error, setError] = useState("");
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!token) return;
     setLoading(true);
+    setError("");
     const formData = new FormData(e.currentTarget);
     const newPassword = formData.get("password") as string;
     const confirmPassword = formData.get("confirmPassword") as string;
 
     if (newPassword !== confirmPassword) {
-      toast.error("Passwords do not match");
+      setError("Passwords do not match");
       setLoading(false);
       return;
     }
 
     if (newPassword.length < 6) {
-      toast.error("Password must be at least 6 characters");
+      setError("Password must be at least 6 characters");
       setLoading(false);
       return;
     }
@@ -43,13 +44,12 @@ function ResetForm() {
       const data = await res.json();
       if (res.ok) {
         setDone(true);
-        toast.success("Password reset successfully!");
         setTimeout(() => router.push("/login/student"), 2000);
       } else {
-        toast.error(data.error || "Something went wrong");
+        setError(data.error || "Something went wrong");
       }
     } catch {
-      toast.error("Network error");
+      setError("Network error");
     } finally {
       setLoading(false);
     }
@@ -58,12 +58,12 @@ function ResetForm() {
   if (!token) {
     return (
       <div className="space-y-4">
-        <div className="rounded-xl border border-brick/30 bg-brick-soft p-4 text-sm text-brick">
+        <div className="rounded-lg border border-brick/30 bg-brick-soft p-4 text-sm text-brick">
           Missing reset token. Please use the link from your reset email.
         </div>
         <Link
           href="/login/student/forgot-password"
-          className="block w-full rounded-xl bg-ink px-5 py-3 text-center text-sm font-medium text-surface transition-opacity hover:opacity-90"
+          className="block w-full rounded-lg bg-curry text-white font-semibold py-3 text-sm text-center transition-all hover:bg-curry/90 active:scale-[0.98]"
         >
           Request a new reset link
         </Link>
@@ -74,35 +74,59 @@ function ResetForm() {
   if (done) {
     return (
       <div className="space-y-4">
-        <div className="rounded-xl border border-curry/30 bg-curry-soft p-4 text-sm text-curry">
-          Password reset successfully! Redirecting you to sign in...
+        <div className="rounded-lg border border-curry/30 bg-curry-soft p-4 text-sm text-curry">
+          Password reset successfully! Redirecting you to sign in…
         </div>
       </div>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <FormField
-        label="New Password"
-        type="password"
-        name="password"
-        placeholder="At least 6 characters"
-        autoComplete="new-password"
-      />
-      <FormField
-        label="Confirm Password"
-        type="password"
-        name="confirmPassword"
-        placeholder="Re-enter your new password"
-        autoComplete="new-password"
-      />
+    <form onSubmit={handleSubmit} className="space-y-5">
+      <div className="space-y-1.5">
+        <label
+          htmlFor="password"
+          className="block font-mono text-[11px] uppercase tracking-[0.2em] text-ink-soft"
+        >
+          New Password
+        </label>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          placeholder="At least 6 characters"
+          required
+          autoComplete="new-password"
+          className="w-full rounded-lg bg-surface-2 border border-line px-4 py-3 text-ink placeholder:text-ink-soft/40 font-mono text-sm focus:outline-none focus:border-curry/60 focus:ring-2 focus:ring-curry/10 transition-all"
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <label
+          htmlFor="confirmPassword"
+          className="block font-mono text-[11px] uppercase tracking-[0.2em] text-ink-soft"
+        >
+          Confirm Password
+        </label>
+        <input
+          id="confirmPassword"
+          name="confirmPassword"
+          type="password"
+          placeholder="Re-enter your new password"
+          required
+          autoComplete="new-password"
+          className="w-full rounded-lg bg-surface-2 border border-line px-4 py-3 text-ink placeholder:text-ink-soft/40 font-mono text-sm focus:outline-none focus:border-curry/60 focus:ring-2 focus:ring-curry/10 transition-all"
+        />
+      </div>
+
+      {error && <p className="text-sm text-brick">{error}</p>}
+
       <button
         type="submit"
         disabled={loading}
-        className="w-full rounded-xl bg-ink px-5 py-3 text-sm font-medium text-surface transition-opacity hover:opacity-90 disabled:opacity-50"
+        className="w-full mt-2 rounded-lg bg-curry text-white font-semibold py-3 text-sm transition-all hover:bg-curry/90 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
       >
-        {loading ? "Resetting..." : "Reset password"}
+        {loading ? "Resetting…" : "Reset password"}
       </button>
     </form>
   );
@@ -110,23 +134,21 @@ function ResetForm() {
 
 export default function ResetPasswordPage() {
   return (
-    <AuthShell
-      eyebrow="Student Portal"
-      title="Set new password"
-      subtitle="Enter your new password below."
-      aside={
-        <div className="rounded-2xl border border-line bg-surface p-8 text-center">
-          <div className="text-6xl mb-4">✅</div>
-          <h3 className="font-display text-xl text-ink">Almost there</h3>
-          <p className="mt-2 text-sm text-ink-soft">
-            Choose a strong password you haven't used before.
-          </p>
-        </div>
-      }
+    <LoginShell
+      accent="curry"
+      icon={<GraduationCap size={20} strokeWidth={1.5} />}
+      portalTitle="Student Portal"
+      portalSubtitle="Almost there — choose a strong password to finish resetting your account."
+      formTitle="Set New Password"
+      formSubtitle="Enter your new password below."
     >
-      <Suspense fallback={<div className="text-sm text-ink-soft">Loading...</div>}>
+      <Suspense
+        fallback={
+          <div className="text-sm text-ink-soft">Loading…</div>
+        }
+      >
         <ResetForm />
       </Suspense>
-    </AuthShell>
+    </LoginShell>
   );
 }
