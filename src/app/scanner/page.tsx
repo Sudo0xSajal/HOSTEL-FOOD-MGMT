@@ -31,10 +31,10 @@ const MEALS: { key: MealKey; label: string; icon: typeof Coffee }[] = [
   { key: "dinner",    label: "Dinner",    icon: Moon   },
 ];
 
-type ScanStatus = "success" | "duplicate" | "invalid" | "not_started" | "time_over" | "error";
+type ScanStatus = "success" | "duplicate" | "invalid" | "suspended" | "not_started" | "time_over" | "error";
 
 type ScanResult = {
-  id: number;
+  id: number | string;
   name: string;
   room: string;
   meal: MealKey;
@@ -97,6 +97,13 @@ const SCAN_UI: Record<ScanStatus, {
     Icon:    AlertTriangle,
     message: (r) => r.message || "Invalid or expired QR code",
   },
+  suspended: {
+    banner:  "border-rose-500/30 bg-rose-500/10 text-rose-400",
+    dot:     "text-rose-400",
+    label:   "Suspended",
+    Icon:    ShieldAlert,
+    message: (r) => r.message || `${r.name}'s meal plan is suspended`,
+  },
   not_started: {
     banner:  "border-blue-500/30 bg-blue-500/10 text-blue-400",
     dot:     "text-blue-400",
@@ -120,7 +127,7 @@ const SCAN_UI: Record<ScanStatus, {
   },
 };
 
-const VALID_STATUSES: ScanStatus[] = ["success", "duplicate", "invalid", "not_started", "time_over"];
+const VALID_STATUSES: ScanStatus[] = ["success", "duplicate", "invalid", "suspended", "not_started", "time_over"];
 
 export default function ScannerPage() {
   const [meal, setMeal] = useState<MealKey>("lunch");
